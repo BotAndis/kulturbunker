@@ -1,0 +1,22 @@
+{
+ "voll": {
+  "dateien": [
+   "stufe_voll_1.spz",
+   "stufe_voll_2.spz",
+   "stufe_voll_3.spz"
+  ],
+  "splats": 10419325
+ },
+ "laptop": {
+  "dateien": [
+   "stufe_laptop_1.spz"
+  ],
+  "splats": 4000000
+ },
+ "handy": {
+  "dateien": [
+   "stufe_handy_1.spz"
+  ],
+  "splats": 1500000
+ }
+}
