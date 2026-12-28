@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Kulturbunker Hainholz</title>
+<style>
+:root { color-scheme: dark; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; background: #1b1e1e; color: #fff; font: 16px/1.4 Arial, Helvetica, sans-serif; }
+form { width: min(320px, calc(100vw - 48px)); display: grid; gap: 14px; }
+h1 { margin: 0 0 10px; font-size: 30px; line-height: 1.1; }
+h1 span { display: block; font-size: 20px; font-weight: 400; }
+label { display: grid; gap: 6px; font-size: 14px; }
+input, button { height: 46px; box-sizing: border-box; border: 1px solid #fff; border-radius: 0; padding: 0 14px; font: inherit; font-size: 16px; }
+input { background: none; color: #fff; }
+button { background: #fff; color: #111; cursor: pointer; }
+button:disabled { opacity: .6; cursor: default; }
+:focus-visible { outline: 2px solid #ff7b74; outline-offset: 2px; }
+p { margin: 0; min-height: 1.4em; color: #ff7b74; font-size: 14px; }
+</style>
+</head>
+<body>
+<form>
+  <h1>Kulturbunker<span>Hainholz</span></h1>
+  <input type="text" name="username" value="kulturbunker" autocomplete="username" hidden>
+  <label>Passwort<input id="passwort" type="password" autocomplete="current-password" required autofocus></label>
+  <button>Öffnen</button>
+  <p role="alert"></p>
+</form>
+<script>
+const FREMD = "Bitte in Chrome, Safari, Edge oder Firefox öffnen, nicht im privaten Fenster";
+const form = document.querySelector("form"), feld = document.getElementById("passwort"), knopf = document.querySelector("button"), meldung = document.querySelector("p");
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  meldung.textContent = "";
+  knopf.disabled = true;
+  try {
+    if (!navigator.serviceWorker || !crypto.subtle) throw new Error(FREMD);
+    const datei = await fetch("buch.bin", { cache: "no-store" }).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject())).catch(() => { throw new Error("Keine Verbindung"); });
+    const buch = new Uint8Array(datei); // Salz 16, IV 12, Inhalt
+    const roh = await crypto.subtle.importKey("raw", new TextEncoder().encode(feld.value), "PBKDF2", false, ["deriveKey"]);
+    const schluessel = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: buch.slice(0, 16), iterations: 1000000 }, roh, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    await crypto.subtle.decrypt({ name: "AES-GCM", iv: buch.slice(16, 28) }, schluessel, buch.slice(28)).catch(() => { throw new Error("Falsches Passwort"); });
+    await navigator.serviceWorker.register("sw.js").catch(async () => { throw new Error(await fetch("sw.js", { cache: "no-store" }).then((r) => r.ok, () => false) ? FREMD : "Keine Verbindung"); });
+    const dienst = (await navigator.serviceWorker.ready).active;
+    await new Promise((fertig) => {
+      const kanal = new MessageChannel();
+      kanal.port1.onmessage = fertig;
+      dienst.postMessage(schluessel, [kanal.port2]);
+    });
+    location.reload();
+  } catch (x) {
+    meldung.textContent = x.message;
+    knopf.disabled = false;
+    feld.select();
+  }
+});
+</script>
+</body>
+</html>
